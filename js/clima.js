@@ -1,0 +1,43 @@
+// Clima: lluvia, truenos lejanos, neblina baja, luciérnagas y hojas. Todo vive alrededor del jugador y se mueve en la tarjeta gráfica
+import { THREE, G, V, U, clamp, damp, rand } from './core.js';
+import { scene } from './world.js';
+import { sfx } from './audio.js';
+const wx = G.wx = { r: 0, ray: 0 }; let L = null, sT = 200, sD = 0, rayT = 14, thT = 0, q0 = -1;
+// dónde hay neblina [x, z, radio] y dónde caen hojas [x, z, radio]
+const NEB = [[78, 645, 30], [-72, -80, 26], [-34, 660, 16]], HOJ = [[-76, 770, 40], [-60, 738, 22], [24, 734, 14]];
+const WRAP = 'vec3 envolver(vec3 a, vec3 c, vec3 b){ return mod(a-c+b*.5, b)-b*.5+c; }\n', NS = 'float h2(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }\n';
+const mat = (vs, fs, u, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, vertexShader: vs, fragmentShader: fs, uniforms: { t: U.time, c: { value: V() }, k: { value: 0 }, ...u }, ...o });
+const put = m => { m.frustumCulled = false; m.visible = false; m.renderOrder = 6; scene.add(m); return m; };
+function init() {
+  L = {}; const N = 1500, a = new Float32Array(N * 6), e = new Float32Array(N * 2); for (let i = 0; i < N; i++) { const x = rand(0, 34), y = rand(0, 15), z = rand(0, 34); a.set([x, y, z, x, y, z], i * 6); e[i * 2 + 1] = 1; }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+  L.agua = put(new THREE.LineSegments(g, mat('attribute float e; uniform float t; uniform vec3 c; varying float A;\n' + WRAP + 'void main(){ float v=15.+mod(position.x*7.,5.); vec3 p=position; p.y-=t*v; p.x+=t*2.2; p=envolver(p,vec3(c.x,c.y+2.5,c.z),vec3(34.,15.,34.)); float d=length(p.xz-c.xz); A=(1.-smoothstep(11.,17.,d))*(1.-e*.75); p+=e*vec3(-.07,.62,0.); if(p.y<altura(p.xz)) A=0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', 'uniform float k; uniform vec3 col; varying float A; void main(){ gl_FragColor=vec4(col,A*k*.68); }', { col: { value: new THREE.Color('#b9cbe8') } })));
+  // salpicaduras: anillos chatos que nacen en el suelo
+  const I = (n, w, h, flat) => { const p = new THREE.PlaneGeometry(w, h); if (flat) p.rotateX(-Math.PI / 2); const q = new THREE.InstancedBufferGeometry(); q.index = p.index; q.attributes.position = p.attributes.position; q.attributes.uv = p.attributes.uv; const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); q.setAttribute('s', new THREE.InstancedBufferAttribute(s, 4)); q.instanceCount = n; return q; };
+  L.gotas = put(new THREE.Mesh(I(170, .5, .5, 1), mat('attribute vec4 s; uniform float t; uniform vec3 c; varying vec2 u; varying float f;\n' + WRAP + 'float h(float n){ return fract(sin(n)*43758.5); } void main(){ float q=t*(1.6+s.w)+s.z*9., cy=floor(q); f=fract(q); vec3 p=vec3(h(cy+s.x*91.)*22.,0.,h(cy*1.7+s.y*57.)*22.); p=envolver(p,vec3(c.x,0.,c.z),vec3(22.,1.,22.)); u=uv*2.-1.; p+=position*(.25+f*.9); p.y=.045; gl_Position=projectionMatrix*viewMatrix*alza(vec4(p,1.)); }', 'uniform float k; varying vec2 u; varying float f; void main(){ float l=length(u); float a=smoothstep(.62,.8,l)*(1.-smoothstep(.84,1.,l)); gl_FragColor=vec4(.78,.86,1.,a*(1.-f)*k*.55); }', {})));
+  // hojas
+  L.hojas = put(new THREE.Mesh(I(90, .17, .1), mat('attribute vec4 s; uniform float t,k; uniform vec3 c; varying vec2 u; varying vec3 C; varying float A;\n' + WRAP + 'void main(){ u=uv*2.-1.; float w=t*(.7+s.w*.6)+s.z*40.; vec3 p=vec3(s.x*30.+t*.5+sin(w)*.8, s.y*9.-t*(.55+s.w*.35), s.z*30.+cos(w*.8)*.7); p=envolver(p,vec3(c.x,4.4,c.z),vec3(30.,9.,30.)); float a=w*2.1,b=w*1.3; vec3 q=position*(.8+s.w*.7)*smoothstep(1.,3.,distance(p.xz,cameraPosition.xz)); q=vec3(q.x*cos(a),q.y,q.x*sin(a)); q=vec3(q.x,q.y*cos(b)-q.z*sin(b),q.y*sin(b)+q.z*cos(b)); C=s.w<.35?vec3(.72,.42,.16):s.w<.7?vec3(.6,.55,.2):vec3(.5,.24,.12); A=s.x*.999<k?1.:0.; if(p.y<.03){ p.y=.03; } gl_Position=projectionMatrix*viewMatrix*(alza(vec4(p,1.))+vec4(q,0.)); if(A<.5) gl_Position=vec4(9.,9.,9.,1.); }', 'uniform float lu; varying vec2 u; varying vec3 C; void main(){ float l=abs(u.y)+u.x*u.x*.9; if(l>.95) discard; gl_FragColor=vec4(C*C*lu*(abs(u.y)<.1?.7:1.),1.); }', { lu: { value: 1 } }, { transparent: false, depthWrite: true, side: THREE.DoubleSide })));
+  // luciérnagas
+  L.luces = put(new THREE.Mesh(I(56, .42, .42), mat('attribute vec4 s; uniform float t; uniform vec3 c; varying vec2 u; varying float A;\n' + WRAP + 'void main(){ u=uv*2.-1.; float w=t*.35+s.w*60.; vec3 p=vec3(s.x*36.+sin(w)*1.4+sin(w*2.3)*.5, .45+s.y*1.9+sin(w*1.7)*.35, s.z*36.+cos(w*.9)*1.5); p=envolver(p,vec3(c.x,p.y,c.z),vec3(36.,90.,36.)); A=smoothstep(.1,.75,sin(t*(1.1+s.w)+s.x*40.)); vec4 v=viewMatrix*alza(vec4(p,1.)); A*=smoothstep(1.5,4.,-v.z)*(1.-smoothstep(16.,20.,length(p.xz-c.xz))); v.xy+=position.xy; gl_Position=projectionMatrix*v; }', 'uniform float k; varying vec2 u; varying float A; void main(){ float l=length(u); if(l>1.) discard; float g=pow(1.-l,2.6)*.8+smoothstep(.2,.1,l)*1.6; gl_FragColor=vec4(vec3(.85,1.,.42)*g*A*k,1.); }', {}, { blending: THREE.AdditiveBlending })));
+  // neblina: tres capas de ruido a distinta altura
+  L.neb = NEB.map(([x, z, r]) => { const m = [.22, .55, .95].map((y, i) => { const w = put(new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2, 14, 14).rotateX(-Math.PI / 2), mat('varying vec2 u; varying vec3 w; void main(){ u=uv*2.-1.; vec4 p=alza(modelMatrix*vec4(position,1.)); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', 'uniform float t,k,i; uniform vec3 c,col; varying vec2 u; varying vec3 w;\n' + NS + 'void main(){ float l=length(u); if(l>1.) discard; vec2 p=w.xz*.16+vec2(t*.05*(1.+i*.4),t*.03-i*7.); float n=ns(p)*.6+ns(p*2.3+t*.04)*.4; float a=smoothstep(.34+i*.06,.82,n)*(1.-smoothstep(.55,1.,l))*smoothstep(1.2,5.,distance(cameraPosition,w)); gl_FragColor=vec4(col,a*k*(.55-i*.1)); }', { i: { value: i }, col: { value: new THREE.Color() } }, { side: THREE.DoubleSide }))); w.position.set(x, y, z); w.renderOrder = 3; return w; }); return { x, z, r, m }; });
+}
+// ¿debería llover ahora?
+function toca(p, dt) {
+  if (p.x > 250) return 0; const S = G.S, a = S?.active; if (!G.playing || !S || p.z < -200) return 0; if (!a) G.tiempo = '';
+  if (S.act !== 2) return a === 'lich' ? 1 : 0;
+  if (G.tiempo === 'lluvia' || a === 'novia' || a === 'catacumbas') return .85; if (a || G.boss || p.z > 900 || !S.done.cerrojo) return 0;
+  sT -= dt; if (sT < 0) { sT = rand(420, 700); sD = rand(80, 130); } if (sD > 0) { sD -= dt; return .7; } return 0;
+}
+export function tickClima(dt, focus, cam) {
+  if (!L) init(); const ins = focus.x > 250, k = ins ? 0 : toca(focus, dt), q = G.lv || 0, night = /noche|luna|final/.test(G.env); wx.r = ins ? 0 : damp(wx.r, k, k > wx.r ? .35 : .22, dt); if (wx.r < .004) wx.r = 0; U.wet.value = damp(U.wet.value, ins ? 0 : clamp(wx.r * 1.3), wx.r > U.wet.value ? .5 : .06, dt);
+  const f = (m, v) => { m.visible = v > .01; m.material.uniforms.k.value = v; m.material.uniforms.c.value.set(m === L.agua ? cam.position.x : focus.x, cam.position.y, m === L.agua ? cam.position.z : focus.z); };
+  if (q !== q0) { q0 = q; const c = [1, .8, .6, .4, .28][q] || 1; L.agua.geometry.setDrawRange(0, Math.round(1500 * c) * 2); L.gotas.geometry.instanceCount = Math.round(170 * c); L.luces.geometry.instanceCount = Math.round(56 * (q > 2 ? .5 : 1)); }
+  f(L.agua, wx.r); f(L.gotas, q > 3 ? 0 : wx.r);
+  const out = focus.z > 400 && focus.z < 900 && !ins; let h = out ? .16 : 0; for (const [x, z, r] of HOJ) h = Math.max(h, clamp(1.35 - Math.hypot(focus.x - x, focus.z - z) / r)); f(L.hojas, ins ? 0 : h * (1 - wx.r * .5)); L.hojas.material.uniforms.lu.value = night ? .62 : 1.05;
+  f(L.luces, !ins && night && (focus.z > 400 || Math.hypot(focus.x + 72, focus.z + 80) < 34) ? 1 - wx.r : 0);
+  for (const n of L.neb) { const d = Math.hypot(focus.x - n.x, focus.z - n.z), v = ins || !G.playing && focus.z > 0 ? 0 : clamp((n.r + 46 - d) / 26) * (night || n === L.neb[0] ? 1 : .55); n.m.forEach((m, i) => { m.visible = v > .01 && !(q > 2 && i === 1); const u = m.material.uniforms; u.k.value = v; u.col.value.copy(scene.fog.color).lerp(WH, .28); }); }
+  // relámpago suave y, después, el trueno
+  wx.ray = Math.max(0, wx.ray - dt * 2.2); if (wx.r > .75 && !G.cine) { rayT -= dt; if (rayT < 0) { rayT = rand(16, 34); wx.ray = 1; thT = rand(.7, 2); } } if (thT > 0) { thT -= dt; if (thT <= 0) sfx('trueno', .8); }
+}
+const WH = new THREE.Color('#ffffff');

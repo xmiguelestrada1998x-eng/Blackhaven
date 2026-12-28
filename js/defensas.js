@@ -1,0 +1,26 @@
+// Defensas de las presas: naranja se rompe con golpe cargado, azul con bloqueo perfecto. El aviso sale junto a la vida del jefe
+import { THREE, G, V, rand } from './core.js';
+import { sfx } from './audio.js';
+import { num, burst, ringFx, addTemp, kick, debris } from './fx.js';
+import * as UI from './ui.js';
+
+export const NAR = '#ff9a3a', AZU = '#58b8ff', ORO = '#ffe08a';
+export const lobo = () => G.p.mode === 'wolf' && !G.p.calma;
+const alto = e => V(e.pos.x, 2.3 * e.scale + .3, e.pos.z);
+const como = { mar: () => UI.key('Naranja: solo la rompe un golpe cargado. Mantén clic izquierdo o J hasta que el martillo brille, y suelta.', 'Naranja: solo la rompe un golpe cargado. Mantén el botón rojo y suelta.', 'Naranja: solo la rompe un golpe cargado. Mantén R1 y suelta.'), azul: () => UI.key('Azul: solo la rompe un bloqueo perfecto. Levanta el escudo (clic derecho, F o K) cuando el anillo azul te toque.', 'Azul: solo la rompe un bloqueo perfecto. Toca el botón del escudo cuando el anillo azul te toque.', 'Azul: solo la rompe un bloqueo perfecto. Pulsa L1 cuando el anillo azul te toque.') };
+const tinte = e => { const k = e.def?.k; e.rig.mat.userData.rim.value.set(k === 'mar' ? NAR : k === 'azul' ? AZU : k === 'ok' ? ORO : '#8fb4ff'); };
+
+// pone la defensa. k: 'mar' o 'azul'; t: aviso corto; m: cuántas veces; rompe: qué pasa al romperla
+export function cubre(e, k, t, m, rompe) { e.def = { k, t, n: 0, m }; e.rompeDef = rompe; tinte(e); sfx(k === 'mar' ? 'rock' : 'cast', .8, e.pos); ringFx(e.pos.x, e.pos.z, 3 * e.scale, .6, k === 'mar' ? NAR : AZU); G.vis = G.vis || {}; if (!G.vis[k]) { G.vis[k] = 1; UI.tip(como[k](), 11); } }
+// deja a la presa expuesta un rato; al acabarse llama a fin
+export function expone(e, dur, stun, txt, fin) { e.def = { k: 'ok', t: '¡Expuesto! Pégale con todo', f: 1, m: 0, n: 0 }; e.rompeDef = null; e.exT = e.exD = dur; e.exF = fin; e.fallos = 0; e.stun = Math.max(e.stun, stun); e.state = 'idle'; e.rig.stop(); e.rig.play('hit', .6); tinte(e); if (txt) num(alto(e), txt, 'big'); sfx('break', 1.2); kick(.8); G.hitstop = .12; ringFx(e.pos.x, e.pos.z, 4 * e.scale, .5, ORO); burst(V(e.pos.x, 1.3 * e.scale, e.pos.z), 36, ORO, { v: 8 }); }
+export const libre = e => { e.def = null; e.rompeDef = null; tinte(e); };
+export function tickDef(e, dt) { if (!e.alive) { e.def = null; return; } const D = e.def; if (D?.k === 'ok') { e.exT -= dt; D.f = Math.max(0, e.exT / e.exD); if (e.exT <= 0) { libre(e); e.exF?.(); } } else if (D && !D.q) { e.pulT = (e.pulT || 0) - dt; if (e.pulT <= 0) { e.pulT = 1.1; ringFx(e.pos.x, e.pos.z, 1.5 * e.scale, .9, D.k === 'mar' ? NAR : AZU); } } if (lobo()) { if (D && D.k !== 'ok' && !e.lw) { e.lw = 1; num(alto(e), 'La fiera no pregunta', 'dim'); e.rompeDef?.(); } } else e.lw = 0; }
+// un golpe contra la defensa. Devuelve el daño que sí pasa, o null si no hay defensa puesta
+export function para(e, d, s, a, pasa = .1) { const D = e.def; if (!D || D.k === 'ok') return null; if (D.k === 'mar' && a.heavy && s === G.p) { D.n++; const c = V(e.pos.x, 1.2 * e.scale, e.pos.z); burst(c, 22, NAR, { v: 7 }); debris(c, 10, '#8a6a44', 5, .7); sfx('break', .8, e.pos); kick(.4); if (D.n >= D.m) { e.rompeDef?.(); return d; } num(alto(e), `${D.n} de ${D.m}`, 'big'); return d * .5; }
+  if (s === G.p && !(e.avT > G.time)) { e.avT = G.time + .7; num(alto(e), D.k === 'mar' ? 'Golpe cargado' : 'Bloqueo perfecto', 'dim'); sfx('block', .6, e.pos); e.mal = (e.mal || 0) + 1; UI.defShake(); if (e.mal % 7 === 0) UI.tip(como[D.k](), 8); } return d * pasa; }
+// anillo que se cierra sobre Gareth: cuando lo toca, hay que levantar el escudo
+const gR = new THREE.RingGeometry(.9, 1, 48).rotateX(-Math.PI / 2); let vivo = null;
+export function anillo(e, T, extra) { if (vivo && G.cue > G.time && !extra) return; e.vent = (e.fallos || 0) >= 5 ? 9 : (UI.key(0, 1, 0) ? .31 : .27) + ((e.fallos || 0) >= 3 ? .14 : 0); G.cue = G.time + T; const m = new THREE.Mesh(gR, new THREE.MeshBasicMaterial({ color: new THREE.Color('#1f8dff').multiplyScalar(1.25), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })), t0 = G.time; sfx('bolt', .45); let b = 0; const o = vivo = addTemp(m, T + .35, o => { const k = Math.min(1, (G.time - t0) / T), r = 3.6 - 2.75 * k; m.position.set(G.p.pos.x, G.p.y + .12 + k * .5, G.p.pos.z); m.scale.set(r, 1, r); m.material.opacity = k < 1 ? .35 + k * .65 : Math.max(0, 1 - (G.time - t0 - T) * 4); if (!b && G.time - t0 > T - .16) { b = 1; sfx('ui', 2); m.material.color.set('#ffffff').multiplyScalar(1.8); } if (G.cine || e.dead || e.gone) o.off = true; }, () => { m.material.dispose(); if (vivo === o) { vivo = null; e.vent = 0; } }); return o; }
+// no salió el bloqueo: a la tercera el tiempo se alarga, y a la quinta basta con tener el escudo arriba
+export function falla(e) { e.fallos = (e.fallos || 0) + 1; if (e.fallos === 5) UI.tip('Esta vez basta con que tengas el escudo arriba y de frente cuando llegue el golpe.', 9); if (e.fallos === 3) { UI.tip(UI.key('Tranquilo. Levanta el escudo justo cuando el anillo azul te toque. Ahora tienes un poco más de tiempo.', 'Tranquilo. Toca el escudo justo cuando el anillo azul te toque. Ahora tienes un poco más de tiempo.', 'Tranquilo. Pulsa L1 justo cuando el anillo azul te toque. Ahora tienes un poco más de tiempo.'), 9); } }
