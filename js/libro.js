@@ -2,7 +2,7 @@
 import { THREE, G, V, clamp, rand } from './core.js';
 import { Rig } from './rig.js'; import { Dragon } from './dragon.js';
 import { ARMOR } from './player.js';
-import { sfx } from './audio.js'; import * as UI from './ui.js';
+import { sfx } from './audio.js'; import * as UI from './ui.js'; import { marco } from './menu.js';
 import { inter } from './story.js'; import { scene } from './world.js';
 import { RAS, GRUPO, initRastros, tickRastros, cuantos, completa, disponible, total } from './rastros.js';
 import { acto, anota } from './dif.js';
@@ -127,8 +127,8 @@ const cierra = () => { if (raf) cancelAnimationFrame(raf); raf = 0; G.vit = null
 
 // ---------- El libro abierto ----------
 let ult = 'b', eB = null; const PES = [['b', 'Bestiario'], ['r', 'Objetos'], ['l', 'Logros']];
-export function abrir(p = ult) { if (typeof p !== 'string') p = ult; ult = p; cierra(); const ya = $('#lib') && !$('#modal').hidden; const cab = `<header><nav>${PES.map(([k, n]) => `<button data-p="${k}" class="${k === p ? 'on' : ''}">${n} <i>${k === 'b' ? `${nVistos()}/${PLANO.length}` : k === 'r' ? `${cuantos()}/${total}` : `${LP.filter(l => L.l[l[0]]).length}/${LP.length}`}</i></button>`).join('')}</nav><button class="x" aria-label="Cerrar">×</button></header>`;
-  const m = UI.modal(`<div id="lib" class="p-${p}">${cab}${p === 'b' ? bestia() : p === 'r' ? objetos() : logros()}</div>`, () => { cierra(); G.p.stats?.(); }, ya); m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { sfx('ui'); abrir(b.dataset.p); }); $('.x', m).onclick = UI.closeUI; $(`[data-p="${p}"]`, m).focus({ preventScroll: true });
+export function abrir(p = ult) { if (typeof p !== 'string') p = ult; ult = p; cierra(); const ya = $('#lib') && !$('#modal').hidden; const cab = `<header><nav>${PES.map(([k, n]) => `<button data-p="${k}" class="${k === p ? 'on' : ''}">${n} <i>${k === 'b' ? `${nVistos()}/${PLANO.length}` : k === 'r' ? `${cuantos()}/${total}` : `${LP.filter(l => L.l[l[0]]).length}/${LP.length}`}</i></button>`).join('')}</nav></header>`;
+  const m = marco('libro', `<div id="lib" class="p-${p}">${cab}${p === 'b' ? bestia() : p === 'r' ? objetos() : logros()}</div>`, () => { cierra(); G.p.stats?.(); }, ya || undefined); G.sale = (s => () => { s?.(); cierra(); })(G.sale); m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { sfx('ui'); abrir(b.dataset.p); }); $(`[data-p="${p}"]`, m).focus({ preventScroll: true });
   if (p === 'b') montaB(m); if (p === 'r') m.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sfx('ui'); $('.lee', m).innerHTML = hoja(b.dataset.r); m.querySelectorAll('[data-r]').forEach(q => q.classList.toggle('on', q === b)); if (innerWidth < 760) $('.lee', m).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); }
 const bestia = () => `<div class="lis">${BEST.map(([g, E]) => `<h4>${g}</h4>${E.map(e => `<button data-b="${e.id}" class="${visto(e) ? '' : 'no'}">${visto(e) ? e.n : 'Sin encontrar'}</button>`).join('')}`).join('')}</div><div class="viz"></div><div class="inf" aria-live="polite"></div>`;
 function montaB(m) { document.body.classList.add('vz'); const v = vitrina(), sel = (id, foco) => { const e = PLANO.find(q => q.id === id), ok = visto(e); eB = id; m.querySelectorAll('[data-b]').forEach(b => { const on = b.dataset.b === id; b.classList.toggle('on', on); if (on && foco) b.scrollIntoView({ block: 'nearest' }); }); $('.inf', m).innerHTML = ok ? `<h3>${e.n}</h3><p class="mg"><b>Magia</b> ${e.m}${L.b[e.id] ? `<b>Vencidos</b> ${L.b[e.id]}` : ''}</p><p>${esc(val(e.t))}</p><p class="cj">${esc(e.c)}</p>` : '<h3>Sin encontrar</h3><p>Todavía no te has cruzado con esto. O sí, y no te diste cuenta.</p>'; muestra(e, ok); encuadra(); };

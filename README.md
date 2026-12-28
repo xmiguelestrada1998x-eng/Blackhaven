@@ -14,7 +14,8 @@ Juego de rol de acción en 3D para el navegador, en tres actos.
 | `index.html` | La página del juego: textos, botones y estilos de la interfaz |
 | `js/` | El código del juego |
 | `mus/` | La música |
-| `local/` | El juego en una sola pieza, para abrirlo con doble clic. Se genera a partir de `js/` y `mus/`, no se edita a mano |
+| `tex/` | Las texturas de personajes, casas y objetos, en tamaño normal y para celular (`_m`) |
+| `local/` | El juego en una sola pieza, para abrirlo con doble clic. Se genera a partir de `js/`, `mus/` y `tex/`, no se edita a mano |
 | `fuentes/modelos-blender/` | Los programas con los que se hicieron los modelos en Blender, y el archivo de Gareth |
 | `fuentes/musica/` | Los programas con los que se compuso la música y las cinco muestras de estilo |
 
@@ -30,6 +31,8 @@ No muevas `index.html` fuera de la carpeta: necesita las demás para funcionar.
 - `player.js`, `ents.js`, `rig.js`: Gareth, los demás personajes y sus movimientos
 - `magia.js`, `males.js`, `sangre.js`, `fx.js`: poderes y efectos
 - `modelos.js`, `modelos2.js`, `paisaje.js`: modelos exportados desde Blender
+- `cuerpos.js`, `movs.js`, `kits.js`, `natura.js` y sus archivos `_datos.js`: cuerpos, movimientos, casas, objetos y naturaleza
+- `menu.js`, `arbol.js`, `emblemas.js`: menú de pausa, árbol de habilidades y sus dibujos
 
 ## Para volver a generar `local/juego.js`
 
@@ -39,3 +42,7 @@ Hace falta cuando cambia algo en `js/`:
 npm install esbuild three@0.170.0
 npx esbuild js/main.js --bundle --minify --format=iife --define:import.meta.url=BASE_LOCAL --charset=utf8 --outfile=local/juego.js
 ```
+
+## Créditos
+
+Los cuerpos, movimientos, casas, objetos y plantas parten de los kits de [Quaternius](https://quaternius.com), adaptados para este juego.

@@ -1,6 +1,6 @@
 // Abre los modelos hechos en Blender: descomprime y arma posiciones, normales, color horneado y caras
 // descompresor (deflate) para no depender del navegador
-function infla(s, n) { const o = new Uint8Array(n); let p = 0, k = 0, b = 0, c = 0; const bits = q => { while (c < q) { b |= s[p++] << c; c += 8; } const v = b & (1 << q) - 1; b >>>= q; c -= q; return v; };
+export function infla(s, n) { const o = new Uint8Array(n); let p = 0, k = 0, b = 0, c = 0; const bits = q => { while (c < q) { b |= s[p++] << c; c += 8; } const v = b & (1 << q) - 1; b >>>= q; c -= q; return v; };
   const arbol = L => { const h = new Uint16Array(16), of = new Uint16Array(16), S = new Uint16Array(L.length); for (const l of L) h[l]++; h[0] = 0; for (let i = 1; i < 16; i++) of[i] = of[i - 1] + h[i - 1]; L.forEach((l, i) => { if (l) S[of[l]++] = i; }); return [h, S]; };
   const lee = ([h, S]) => { let co = 0, fi = 0, ix = 0; for (let l = 1; l < 16; l++) { co |= bits(1); const q = h[l]; if (co - q < fi) return S[ix + co - fi]; ix += q; fi = fi + q << 1; co <<= 1; } };
   const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
