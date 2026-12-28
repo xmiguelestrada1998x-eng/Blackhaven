@@ -79,6 +79,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 <div id="joy"><i></i></div><div id="tbtn"></div><div id="warn" hidden></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script>
+var PUBLICO = true; // esconde los atajos de prueba del menú; para verlos, agrega ?pruebas a la dirección
 // En la web carga js/main.js. Con doble clic desde el computador carga la versión de una sola pieza que está en local/
 { const pon = (src, mod) => { const s = document.createElement('script'); s.src = src; if (mod) s.type = 'module'; s.async = false; document.body.append(s); };
   if (location.protocol === 'file:') { pon('local/musica.js'); pon('local/juego.js'); } else pon('js/main.js', true); }
