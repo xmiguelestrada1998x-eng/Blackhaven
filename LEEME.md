@@ -33,6 +33,7 @@ No muevas `index.html` fuera de la carpeta: necesita las demás para funcionar.
 - `modelos.js`, `modelos2.js`, `paisaje.js`: modelos exportados desde Blender
 - `cuerpos.js`, `movs.js`, `kits.js`, `natura.js` y sus archivos `_datos.js`: cuerpos, movimientos, casas, objetos y naturaleza
 - `menu.js`, `arbol.js`, `emblemas.js`: menú de pausa, árbol de habilidades y sus dibujos
+- `final.js`: el cierre del juego, con el informe de la partida y los créditos
 
 ## Para volver a generar `local/juego.js`
 

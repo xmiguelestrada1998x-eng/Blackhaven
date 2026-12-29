@@ -9,7 +9,7 @@ import { acto, anota } from './dif.js';
 const KL = 'blackhaven-libro', $ = (s, r = document) => r.querySelector(s);
 const L = { b: {}, r: {}, l: {}, h: {}, n: {} }; try { const q = JSON.parse(localStorage.getItem(KL)); if (q) for (const k in L) Object.assign(L[k], q[k]); } catch { }
 let sucio = 0; const guarda = () => { sucio = 0; try { localStorage.setItem(KL, JSON.stringify(L)); } catch { } };
-const h = k => !!L.h[k];
+let src = null; const h = k => src ? src.h.has(k) : !!L.h[k]; // src: cuando se mira una sola partida
 
 // ---------- Bestiario ----------
 // k: clases que cuentan · l: aspecto · m: de dónde sale su magia · u: misiones que también lo revelan · al: alto para el encuadre
@@ -55,7 +55,7 @@ export const nVistos = () => PLANO.filter(visto).length;
 
 // ---------- Logros ----------
 const HF = ['acto1', 'acto2', 'martenVive', 'martenRec', 'v_ines', 'v_cris', 'v_nob', 'dario', 'evaristo', 'c_torre', 'c_huesos', 'c_terrazas', 'c_prado', 'c_quemado'];
-const va = (ks) => () => [ks.filter(h).length, ks.length], cu = (k, n) => () => [Math.min(n, L.n[k] || 0), n];
+const va = (ks) => () => [ks.filter(h).length, ks.length], cu = (k, n) => () => [Math.min(n, (src || L).n[k] || 0), n];
 export const LOG = [
   ['Historia', [
     ['media', 'Media puerta', 'Sobrevive a tu primera noche en la puerta sur.', va(['turno'])],
@@ -93,19 +93,22 @@ const LP = LOG.flatMap(g => g[1]);
 
 // ---------- Lo que va pasando ----------
 let ses = null, tk = 0, jefe = null, seco = false; const CU = new Set(['perfect', 'perfdodge', 'finish', 'lobo']);
-{ const e0 = G.ev; G.ev = (n, v = 1) => { e0(n, v); if (n === 'bebe') { seco = false; return; } if (CU.has(n)) { L.n[n] = (L.n[n] || 0) + v; sucio ||= 1; } }; }
+{ const e0 = G.ev; G.ev = (n, v = 1) => { e0(n, v); if (n === 'bebe') { seco = false; return; } if (CU.has(n)) { L.n[n] = (L.n[n] || 0) + v; const N = G.S && (G.S.n ||= {}); if (N) N[n] = (N[n] || 0) + v; sucio ||= 1; } }; }
 const claves = () => { const S = G.S, K = Object.keys(S.done).filter(k => S.done[k]); for (const f of HF) if (S.flags[f]) K.push(f); if (S.flags.pacto) K.push('pacto_' + S.flags.pacto); if (S.hammer >= 5) K.push('forja'); if (S.armor) K.push('armadura'); return K; };
 const YU = { acto1: 1, acto2: 2, a3palacio: 3 };
 export function cargaLibro() { ses = new Set(claves()); jefe = null; if (!G.S.flags.prueba) for (const k of ses) L.h[k] ||= 1; initRastros(L, inter, leer); perks(); revisa(true); guarda(); }
 function perks() { const f = G.S.flags; if (completa('casa') && !f.colcasa) { f.colcasa = true; G.S.maxPot++; G.S.pot = Math.min(G.S.maxPot, G.S.pot + 1); } }
 function revisa(mudo) { let n = 0; for (const [k, nm, d, f] of LP) { if (L.l[k]) continue; const [a, b] = f(); if (a >= b) { L.l[k] = Date.now(); sucio = 9; n++; if (!mudo) cola.push([nm, d]); } } if (mudo && n) cola.push([n > 1 ? `${n} logros` : '1 logro', 'De lo que ya habías hecho. Míralos en el libro, desde la pausa.']); }
 const nota = (k, e) => { if (!L.b[e.id]) { L.b[e.id] = 0; if (!e.u?.some(h)) UI.toast(`Bestiario: ${e.n}`); } L.b[e.id]++; };
-G.libro = { mata(e) { L.n.k = (L.n.k || 0) + 1; const q = CLASE[e.kind] || PLANO.find(q => !q.k && q.l === e.look && e.boss); if (q) nota(0, q); sucio ||= 1; }, tick, abre: abrir };
+// lo que se logró en esta partida. Las que empezaron antes de llevar esta cuenta muestran todo lo del libro
+function partida() { for (const k of claves()) if (!ses?.has(k)) { ses?.add(k); L.h[k] = 1; if (YU[k] && G.S.flags['dm' + YU[k]] === 2) L.h['y' + YU[k]] = 1; } revisa(); guarda(); const S = G.S, K = claves(); for (const k in YU) if (K.includes(k) && S.flags['dm' + YU[k]] === 2) K.push('y' + YU[k]); if (S.flags.sinp) K.push('sinpocion'); const bes = [nVistos(), PLANO.length]; src = { h: new Set(K), n: { ...S.n, k: G.stats.kills } };
+  try { return { bes, obj: [cuantos(), total], log: LOG.flatMap(([g, E]) => E.map(([k, n, d, f]) => { let ok = !!L.l[k]; if (S.n0 && g !== 'El libro') { const [a, b] = f(); ok = a >= b; } return { n, d, ok }; })) }; } finally { src = null; } }
+G.libro = { partida, tiene: k => !!L.r[k], da: k => new Promise(r => { L.r[k] = 1; leer(k, r); }), mata(e) { L.n.k = (L.n.k || 0) + 1; const q = CLASE[e.kind] || PLANO.find(q => !q.k && q.l === e.look && e.boss); if (q) nota(0, q); sucio ||= 1; }, tick, abre: abrir };
 const cola = []; let lt = 0, lE = null;
 function tick(dt, f) { if (!ses || !G.S) return; tickRastros(dt, f); if (G.S && completa('antes') && !G.cine && G.time - (G.combat ?? -9) > 3 && G.p.runes < G.p.maxR) G.p.runes = Math.min(G.p.maxR, G.p.runes + 2.2 * dt);
   tk -= dt; if (tk > 0) return; tk = .5;
   for (const k of claves()) if (!ses.has(k)) { ses.add(k); L.h[k] = 1; sucio = 9; if (YU[k] && G.S.flags['dm' + YU[k]] === 2) L.h['y' + YU[k]] = 1; }
-  anota(); const b = G.boss; if (b !== jefe) { if (jefe && jefe.dead && seco && !G.p.dead) L.h.sinpocion = 1; jefe = b; seco = !!b; } else if (b?.dead && seco && !G.p.dead) { L.h.sinpocion = 1; seco = false; } if (G.p.dead) seco = false;
+  anota(); const b = G.boss; if (b !== jefe) { if (jefe && jefe.dead && seco && !G.p.dead) L.h.sinpocion = G.S.flags.sinp = 1; jefe = b; seco = !!b; } else if (b?.dead && seco && !G.p.dead) { L.h.sinpocion = G.S.flags.sinp = 1; seco = false; } if (G.p.dead) seco = false;
   revisa(); if (sucio && ++sucio > 6) guarda(); }
 // el aviso espera a que no haya diálogo encima
 setInterval(() => { if (lt > 0) { if (--lt === 0) lE?.classList.remove('on'); return; } if (!cola.length || G.cine || G.ui || !G.playing || G.p?.dead) return; if (!lE) { lE = document.createElement('div'); lE.id = 'lgr'; lE.innerHTML = '<svg viewBox="0 0 40 40"><path d="M6 11h28l-6 8h-5v5l6 7H11l6-7v-5h-5z"/></svg><div><small>Logro</small><b></b><span></span></div>'; document.body.append(lE); } const [a, d] = cola.shift(); $('b', lE).textContent = a; $('span', lE).textContent = d; lE.classList.add('on'); sfx('win', .5); lt = 9; }, 500);
@@ -113,7 +116,7 @@ setInterval(() => { if (lt > 0) { if (--lt === 0) lE?.classList.remove('on'); re
 // ---------- Leer un objeto ----------
 const val = v => typeof v === 'function' ? v() : v, esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function hoja(k) { const o = RAS[k]; return `<article class="hoja"><small>${GRUPO[o.g].n}</small><h3>${o.n}</h3>${o.t.map(t => `<p>${esc(t)}</p>`).join('')}<footer>${esc(val(o.p))}</footer></article>`; }
-function leer(k) { sucio = 9; const o = RAS[k], g = o.g, n = cuantos(g), t = Object.values(RAS).filter(q => q.g === g).length, m = UI.modal(`<div class="pan hj">${hoja(k)}<p class="ct">${n < t ? `${n} de ${t} de «${GRUPO[g].n}»` : `Completaste «${GRUPO[g].n}». ${GRUPO[g].p}`}</p><div class="row"><button class="btn" data-f>Guardar en el libro</button></div></div>`, () => { G.api.xp(60); perks(); G.p.stats(); if (n === t) { sfx('level'); UI.banner(GRUPO[g].n, GRUPO[g].p.split(': ')[1]); } }); $('[data-f]', m).onclick = UI.closeUI; }
+function leer(k, fin) { sucio = 9; const o = RAS[k], g = o.g, n = cuantos(g), t = Object.values(RAS).filter(q => q.g === g).length, m = UI.modal(`<div class="pan hj">${hoja(k)}<p class="ct">${n < t ? `${n} de ${t} de «${GRUPO[g].n}»` : `Completaste «${GRUPO[g].n}». ${GRUPO[g].p}`}</p><div class="row"><button class="btn" data-f>Guardar en el libro</button></div></div>`, () => { G.api.xp(60); perks(); G.p.stats(); if (n === t) { sfx('level'); UI.banner(GRUPO[g].n, GRUPO[g].p.split(': ')[1]); } fin?.(); }); $('[data-f]', m).onclick = UI.closeUI; }
 
 // ---------- La vitrina: la criatura en 3D, con la misma cámara de dibujo del juego ----------
 const LEJ = -400; // fuera del mapa: ahí el piso mide 0 y los niveles de la ciudad no mueven la vitrina
