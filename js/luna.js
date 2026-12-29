@@ -10,6 +10,7 @@ import { I } from './input.js';
 
 const T0 = 15, ROJO = '#ff5a3a', DEB = /^(thrall|bandit|ghoul|brote|archer|skeleton|cub|vacia)$/;
 let luna = null, dir = V(0, .4, 1), trs = null;
+export const armaLuna = () => { luna ||= cielo(); };
 function cielo() { // la luna roja: un disco siempre detrás de Gareth
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 u; uniform float k,t; float h(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y);} float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -74,7 +75,7 @@ Object.assign(Player.prototype, {
   bite(n) { if (!(n > 0) || this.calma) return; const c = G.skill('colmillo'), h = Math.min(this.max - this.hp, this.max * (c ? .024 : .009) * Math.min(3, n)); if (h > 0) { this.hp += h; for (let i = 0; i < (c ? 5 : 2); i++) part({ x: this.pos.x + rand(-.5, .5), y: rand(.4, 2.2), z: this.pos.z + rand(-.5, .5), vy: 1.6, s: .22, l: .6, c: '#7dff9a' }); } },
   // ---------- Cada cuadro ----------
   lunaTick(dt) {
-    const w = this.wolf && !this.calma, wx = G.wx; if (!luna) luna = cielo(); if (!trs) trs = [new Trail('#ff4a2a', 12), new Trail('#ff4a2a', 12)];
+    const w = this.wolf && !this.calma, wx = G.wx; armaLuna(); if (!trs) trs = [new Trail('#ff4a2a', 12), new Trail('#ff4a2a', 12)];
     if (wx) wx.luna = damp(wx.luna || 0, this.ulti ? 1 : w ? .72 : 0, this.ulti ? 4 : 2.2, dt); const k = wx?.luna || 0, inn = this.pos.x > 250; luna.visible = k > .02; if (luna.visible) { const c = G.cam.position, D = 420, l = Math.hypot(dir.x, dir.y, dir.z), s = 210 * (.75 + .25 * k); luna.position.set(c.x + dir.x / l * D, c.y + dir.y / l * D, c.z + dir.z / l * D); luna.lookAt(c); luna.scale.setScalar(s * 2); luna.material.uniforms.k.value = clamp(k * 1.25); luna.material.uniforms.t.value = G.time; }
     const at = w && this.state === 'atk' && Math.abs(this.st / this.c.dur - this.c.at) < .24 || w && this.state === 'skill' && !this.ulti && this.st < .5; ['handR', 'handL'].forEach((h, i) => trs[i].push(this.rig.point(h, 0, .05, 0, V()), this.rig.point(h, 0, -.45, .12, V()), at));
     if (!w) return; if (Math.random() < .7) ojos(this); if (Math.random() < .3) part({ x: this.pos.x + rand(-.7, .7), y: rand(.2, 2.6), z: this.pos.z + rand(-.7, .7), vy: 1, s: .22, l: .7, c: ROJO, b: 1.4 });

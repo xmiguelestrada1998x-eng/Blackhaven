@@ -1,6 +1,6 @@
 // Cámara de los diálogos: busca un ángulo donde se vea la cara de quien habla y la sigue
 import { THREE, G, V, clamp, damp, angDiff, dist2 } from './core.js';
-import { solid, scene } from './world.js';
+import { solid, scene } from './world.js'; import { tapa } from './suave.js';
 const H = V(), Q = V(), D = V(), R = new THREE.Raycaster(); let bv = 0;
 const cross = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 const bear = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -11,7 +11,7 @@ function blocked(p, h, e, soft) { const dx = p.x - h.x, dy = p.y - h.y, dz = p.z
   for (const o of G.ents) { if (o === e || o.hidden || o.down || o.gone || o.dead) continue; const t = ((o.pos.x - h.x) * dx + (o.pos.z - h.z) * dz) / (l * l); if (t < .06 || t > 1.12) continue; const k = o.rig.scale; if (h.y + dy * t > o.y + 1.95 * k || h.y + dy * t < o.y) continue; const d = Math.hypot(h.x + dx * t - o.pos.x, h.z + dz * t - o.pos.z), m = (o === G.p ? .5 : .36) * k + .12; if (d < m) c += o === G.p ? 6 : (1 - t) * l < 2.2 ? 1.5 : 7; else if (o === G.p && d < m + .2) c += soft ? 0 : 1; }
   return c; }
 let still = null, stT = -9; function props() { if (still && G.time - stT < 2) return still; stT = G.time; still = []; scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && !o.material.transparent && !o.material.isShaderMaterial && o.material.side !== THREE.BackSide) still.push(o); }); return still; }
-function sees(p, h) { D.copy(h).sub(p); const l = D.length(); R.set(p, D.normalize()); R.near = .02; R.far = l - .3; return !R.intersectObjects(props(), false).length; }
+function sees(p, h) { D.copy(h).sub(p); const l = D.length(); R.set(p, D.normalize()); R.near = .02; R.far = l - .3; return !tapa(R, props()); }
 const place = (h, yaw, c, out) => out.set(h.x + Math.sin(yaw + c.a) * c.d, Math.max(h.y - .62, h.y + c.h, .4), h.z + Math.cos(yaw + c.a) * c.d);
 // plano de la cara: o es a quién le habla
 export function faceShot(e, o, a = {}) { const s = e.rig.scale, same = G.shot?.face === e ? G.shot : null; let yaw = e.yaw; if (o && o !== e && dist2(o.pos, e.pos) > .35) yaw = bear(e.pos, o.pos); e.yaw = yaw; headOf(e, H); const ax = o && o !== e, L = [], big = s > 1.25 ? 1 : 0, kn = e.kneel ? -.4 : big ? -.22 * s : -.02;
